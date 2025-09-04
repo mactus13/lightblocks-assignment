@@ -1,0 +1,35 @@
+services:
+  rabbitmq:
+    image: rabbitmq:3.13-management
+    container_name: rabbitmq
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    environment:
+      - RABBITMQ_DEFAULT_USER=guest
+      - RABBITMQ_DEFAULT_PASS=guest
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
+  server:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile.server
+    container_name: gokvqueue-server
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+    environment:
+      - RMQ_URL=amqp://guest:guest@rabbitmq:5672/
+      - QUEUE=kv-commands
+      - WORKERS=8
+      - OUTPUT_DIR=/data/outputs
+      - LOG_LEVEL=info
+    volumes:
+      - ../outputs:/data/outputs
+    command: [ "--rmq-url", "amqp://guest:guest@rabbitmq:5672/", "--queue", "kv-commands", "--workers", "8", "--output-dir", "/data/outputs", "--log-level", "info" ]
+    restart: unless-stopped
